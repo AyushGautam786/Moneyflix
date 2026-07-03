@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+httpx
+pydantic
+pydantic-settings
+python-dotenv
+smartapi-python
+pyotp
+transformers
+torch
+pandas
+loguru
+logzero
+websocket-client
