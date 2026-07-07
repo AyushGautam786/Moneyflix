@@ -12,3 +12,5 @@ pandas
 loguru
 logzero
 websocket-client
+motor
+feedparser

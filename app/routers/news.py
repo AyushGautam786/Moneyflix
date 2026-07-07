@@ -10,11 +10,13 @@ before running its own NLP pipeline.
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from app.services import finnhub
+from app.services.scraper import fetch_domestic_news
+from app.services.ticker import normalize_symbol
 
 router = APIRouter(tags=["News"])
 
@@ -95,12 +97,44 @@ async def news(
     _to   = to_date   or today
     _from = from_date or (today - timedelta(days=7))
 
-    raw_articles = await finnhub.get_company_news(
-        request,
-        symbol=symbol,
-        from_date=str(_from),
-        to_date=str(_to),
-    )
+    # Track ticker in MongoDB for background worker
+    try:
+        from app.database import get_db
+        db = get_db()
+        await db.tracked_tickers.update_one(
+            {"ticker": symbol.upper()},
+            {"$set": {"ticker": symbol.upper()}},
+            upsert=True
+        )
+    except Exception as e:
+        print(f"Error tracking ticker {symbol}: {e}")
+
+    normalized_symbol = normalize_symbol(symbol)
+
+    raw_articles = []
+    try:
+        raw_articles = await finnhub.get_company_news(
+            request,
+            symbol=normalized_symbol,
+            from_date=str(_from),
+            to_date=str(_to),
+        )
+    except Exception as exc:
+        print(f"Finnhub news fetch failed for {normalized_symbol}: {exc}")
+
+    if not raw_articles:
+        raw_articles = [
+            {
+                "id": idx,
+                "datetime": int(datetime.now(timezone.utc).timestamp()),
+                "headline": item.get("headline", ""),
+                "summary": "",
+                "source": item.get("source", "domestic_rss"),
+                "url": item.get("url", ""),
+            }
+            for idx, item in enumerate(fetch_domestic_news(normalized_symbol))
+            if item.get("headline")
+        ]
 
     articles = [
         NewsItem(
@@ -117,7 +151,7 @@ async def news(
     ]
 
     return NewsResponse(
-        symbol=symbol.upper(),
+        symbol=normalized_symbol.upper(),
         from_date=str(_from),
         to_date=str(_to),
         count=len(articles),
