@@ -1,0 +1,258 @@
+{
+  "info": {
+    "name": "Angel Stock API Collection",
+    "description": "Postman collection for testing Angel Stock API endpoints",
+    "version": "1.0.0",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health & Info",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/health",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "API Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search Endpoints",
+      "item": [
+        {
+          "name": "Search Stocks (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/search/stocks?query=INFY",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "search", "stocks"],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "INFY"
+                }
+              ]
+            },
+            "description": "Search for stocks by symbol (e.g., INFY, TCS, RELIANCE)\n\n**Query Parameters:**\n- query (required): Stock symbol or company name\n\n**Try these:**\n- INFY (Infosys)\n- TCS (Tata Consultancy)\n- RELIANCE (Reliance Industries)\n- WIPRO (Wipro Limited)"
+          }
+        },
+        {
+          "name": "Search Stocks (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"TCS\"\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/search/stocks",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "search", "stocks"]
+            },
+            "description": "Search for stocks using POST method\n\n**Request Body:**\n```json\n{\n  \"query\": \"TCS\"\n}\n```\n\n**Try these queries:**\n- WIPRO\n- BAJAJFINSV\n- Any partial name like \"Infosys\""
+          }
+        },
+        {
+          "name": "Get All Symbols (Exchange)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/search/symbols?exchange=NSE",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "search", "symbols"],
+              "query": [
+                {
+                  "key": "exchange",
+                  "value": "NSE"
+                }
+              ]
+            },
+            "description": "Get all symbols for an exchange\n\n**Query Parameters:**\n- exchange: NSE, BSE, NFO, NCDEX"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Price Endpoints",
+      "item": [
+        {
+          "name": "Get Current Price (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/price/current?token=3045&mode=QUOTE&duration_days=7",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "price", "current"],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "3045",
+                  "description": "Angel token (INFY=3045, TCS=500570, RELIANCE=500325)"
+                },
+                {
+                  "key": "mode",
+                  "value": "QUOTE",
+                  "description": "LTP, QUOTE, or FULL"
+                },
+                {
+                  "key": "duration_days",
+                  "value": "7",
+                  "description": "1-365 days"
+                }
+              ]
+            },
+            "description": "Get current stock price with duration context\n\n**Query Parameters:**\n- token (required): Angel token\n- mode (optional): LTP, QUOTE, FULL (default: LTP)\n- duration_days (optional): 1-365 days (default: 1)\n\n**Sample Tokens:**\n- 3045 = INFY\n- 500570 = TCS\n- 500325 = RELIANCE\n- 532424 = WIPRO"
+          }
+        },
+        {
+          "name": "Get Current Price (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"500570\",\n  \"mode\": \"QUOTE\",\n  \"duration_days\": 14\n}"
+            },
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/price/current",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "price", "current"]
+            },
+            "description": "Get current price using POST method\n\n**Request Body:**\n```json\n{\n  \"token\": \"500570\",\n  \"mode\": \"QUOTE\",\n  \"duration_days\": 14\n}\n```\n\n**Parameters:**\n- token (required): Stock token\n- mode (optional): LTP, QUOTE, FULL\n- duration_days (optional): 1-365"
+          }
+        },
+        {
+          "name": "Get Historical Data (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/price/historical?symbol=INFY&exchange=NSE&duration=1m",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "price", "historical"],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "INFY"
+                },
+                {
+                  "key": "exchange",
+                  "value": "NSE"
+                },
+                {
+                  "key": "duration",
+                  "value": "1m"
+                }
+              ]
+            },
+            "description": "Get historical OHLCV data\n\n**Query Parameters:**\n- symbol (required): Stock symbol (INFY, TCS, RELIANCE, etc.)\n- exchange (optional): NSE, BSE, NFO, NCDEX (default: NSE)\n- duration (optional): 1d, 5d, 1m, 3m, 6m, 1y (default: 1d)\n\n**Duration Examples:**\n- 1d = 1 day\n- 5d = 5 days\n- 1m = 1 month\n- 3m = 3 months\n- 6m = 6 months\n- 1y = 1 year"
+          }
+        },
+        {
+          "name": "Get Market Depth (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/price/market-depth?token=3045",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "price", "market-depth"],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "3045"
+                }
+              ]
+            },
+            "description": "Get market depth (bid/ask levels)\n\n**Query Parameters:**\n- token (required): Stock token"
+          }
+        },
+        {
+          "name": "Compare Stocks (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://127.0.0.1:8001/api/v1/price/compare?tokens=3045&tokens=500570&tokens=500325&duration_days=7",
+              "protocol": "http",
+              "host": ["127", "0", "0", "1"],
+              "port": "8001",
+              "path": ["api", "v1", "price", "compare"],
+              "query": [
+                {
+                  "key": "tokens",
+                  "value": "3045"
+                },
+                {
+                  "key": "tokens",
+                  "value": "500570"
+                },
+                {
+                  "key": "tokens",
+                  "value": "500325"
+                },
+                {
+                  "key": "duration_days",
+                  "value": "7"
+                }
+              ]
+            },
+            "description": "Compare prices of multiple stocks\n\n**Query Parameters:**\n- tokens (required, multiple): List of stock tokens\n- duration_days (optional): 1-365 days (default: 1)\n\n**Note:** You can add multiple 'tokens' parameters for different stocks"
+          }
+        }
+      ]
+    }
+  ]
+}
