@@ -1,4 +1,6 @@
+import asyncio
 import feedparser
+import httpx
 from datetime import datetime, timezone
 
 # Common Indian financial RSS feeds
@@ -7,14 +9,32 @@ RSS_FEEDS = [
     "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms"
 ]
 
-def fetch_domestic_news(ticker: str) -> list[dict]:
+async def _fetch_feed(client: httpx.AsyncClient, url: str) -> str:
+    try:
+        response = await client.get(url, timeout=10.0)
+        response.raise_for_status()
+        return response.text
+    except Exception as e:
+        print(f"Error fetching RSS feed {url}: {e}")
+        return ""
+
+async def fetch_domestic_news(ticker: str) -> list[dict]:
     """
-    Fetches news from domestic RSS feeds and filters for the ticker.
+    Fetches news from domestic RSS feeds and filters for the ticker concurrently.
     This is a basic implementation of a scraping engine via RSS.
     """
     articles = []
-    for feed_url in RSS_FEEDS:
-        feed = feedparser.parse(feed_url)
+    
+    async with httpx.AsyncClient() as client:
+        tasks = [_fetch_feed(client, url) for url in RSS_FEEDS]
+        feed_contents = await asyncio.gather(*tasks)
+
+    for content in feed_contents:
+        if not content:
+            continue
+            
+        # feedparser can parse from a string directly
+        feed = feedparser.parse(content)
         for entry in feed.entries:
             headline = entry.get('title', '')
             # Very basic keyword matching for the ticker

@@ -3,7 +3,7 @@ import axios from 'axios';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Search, TrendingUp, TrendingDown, Minus, Activity, Plus, Trash2, Clock, Check } from 'lucide-react';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8005/api/v1';
 
 const FAMOUS_STOCKS = [
   { symbol: 'SBIN-EQ', token: '3045', name: 'State Bank of India' },
