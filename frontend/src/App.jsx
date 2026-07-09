@@ -3,7 +3,7 @@ import axios from 'axios';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Search, TrendingUp, TrendingDown, Minus, Activity, Plus, Trash2, Clock, Check } from 'lucide-react';
 
-const API_BASE_URL = 'http://127.0.0.1:8000/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8005/api/v1';
 
 const FAMOUS_STOCKS = [
   { symbol: 'SBIN-EQ', token: '3045', name: 'State Bank of India' },
@@ -87,6 +87,7 @@ function App() {
   const [price, setPrice] = useState(null);
   const [chartData, setChartData] = useState([]);
   const [news, setNews] = useState([]);
+  const [recommendation, setRecommendation] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const handleSelectStock = (symbol, token) => {
@@ -167,6 +168,16 @@ function App() {
         params: { symbol: activeTicker, limit: 10 }
       });
       setNews(newsRes.data.articles || []);
+
+      try {
+        const recommendationRes = await axios.get(`${API_BASE_URL}/recommendation`, {
+          params: { ticker: activeTicker }
+        });
+        setRecommendation(recommendationRes.data || null);
+      } catch (recommendationError) {
+        console.error('Recommendation error', recommendationError);
+        setRecommendation(null);
+      }
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -403,9 +414,37 @@ function App() {
 
           {/* Sentiment News Feed */}
           <div className="bg-white border border-gray-100 p-8 rounded-2xl shadow-sm">
-            <h3 className="font-extrabold text-lg text-gray-900 mb-6 flex items-center gap-2">
-               AI Sentiment Feed
-            </h3>
+            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between mb-6">
+              <h3 className="font-extrabold text-lg text-gray-900 flex items-center gap-2">
+                 AI Sentiment Feed
+              </h3>
+              {recommendation && (
+                <div className={`rounded-xl border px-4 py-3 text-sm ${
+                  recommendation.metrics?.action === 'BUY'
+                    ? 'border-emerald-200 bg-emerald-50'
+                    : recommendation.metrics?.action === 'SELL'
+                      ? 'border-rose-200 bg-rose-50'
+                      : 'border-amber-200 bg-amber-50'
+                }`}>
+                  <div className="font-semibold text-gray-900">Simple action</div>
+                  <div className={`mt-1 font-bold ${
+                    recommendation.metrics?.action === 'BUY'
+                      ? 'text-emerald-700'
+                      : recommendation.metrics?.action === 'SELL'
+                        ? 'text-rose-700'
+                        : 'text-amber-700'
+                  }`}>
+                    {recommendation.metrics?.action || 'HOLD'}
+                  </div>
+                  <div className="text-gray-700 mt-1">
+                    {recommendation.metrics?.action_reason || 'No signal yet'}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">
+                    Confidence {Math.round((recommendation.metrics?.statistical_confidence || 0) * 100)}%
+                  </div>
+                </div>
+              )}
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {news.length > 0 ? (

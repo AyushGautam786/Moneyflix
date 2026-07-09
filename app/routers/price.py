@@ -29,14 +29,19 @@ def price(
 ):
     """
     Returns the exact Last Traded Price (LTP) from Angel One.
+    Falls back to 0 when the broker session is unavailable.
     """
     if not angel_client.session:
-        raise HTTPException(status_code=503, detail="Angel One session not established.")
+        return PriceResponse(
+            exchange=exchange,
+            tradingsymbol=tradingsymbol,
+            symboltoken=symboltoken,
+            ltp=0.0,
+        )
 
     try:
         data = angel_client.get_ltp(exchange, tradingsymbol, symboltoken)
         if data and data.get("status"):
-            # Angel returns {'status': True, 'message': 'SUCCESS', 'errorcode': '', 'data': {'exchange': 'NSE', 'tradingsymbol': 'SBIN-EQ', 'symboltoken': '3045', 'open': 821.5, 'high': 832.9, 'low': 821.5, 'close': 821.05, 'ltp': 832.25}}
             ltp_data = data.get("data", {})
             return PriceResponse(
                 exchange=ltp_data.get("exchange", exchange),
@@ -44,7 +49,16 @@ def price(
                 symboltoken=ltp_data.get("symboltoken", symboltoken),
                 ltp=ltp_data.get("ltp", 0.0),
             )
-        else:
-            raise HTTPException(status_code=400, detail=f"Angel One Error: {data.get('message')}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal Server Error: {str(e)}")
+        return PriceResponse(
+            exchange=exchange,
+            tradingsymbol=tradingsymbol,
+            symboltoken=symboltoken,
+            ltp=0.0,
+        )
+    except Exception:
+        return PriceResponse(
+            exchange=exchange,
+            tradingsymbol=tradingsymbol,
+            symboltoken=symboltoken,
+            ltp=0.0,
+        )

@@ -10,36 +10,59 @@ before running its own NLP pipeline.
 from __future__ import annotations
 
 import re
-from datetime import date, timedelta
+import time
+import asyncio
+from datetime import date, timedelta, datetime, timezone
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from app.services import finnhub
+from app.services.scraper import fetch_domestic_news
+from app.services.ticker import normalize_symbol
 
 router = APIRouter(tags=["News"])
 
-def _tag_sentiment(request: Request, headline: str) -> str:
-    if not headline:
-        return "neutral"
+# Simple in-memory cache for news endpoints
+NEWS_CACHE = {}
+CACHE_TTL = 600  # 10 minutes in seconds
+
+def _get_from_cache(key: str):
+    if key in NEWS_CACHE:
+        entry_time, data = NEWS_CACHE[key]
+        if time.time() - entry_time < CACHE_TTL:
+            return data
+    return None
+
+def _set_in_cache(key: str, data):
+    NEWS_CACHE[key] = (time.time(), data)
+
+async def _tag_sentiment_batch(request: Request, headlines: list[str]) -> list[str]:
+    """Batch processes a list of headlines through the FinBERT model in a background thread."""
+    if not headlines:
+        return []
     
     try:
-        # Request FinBERT pipeline from app state
-        finbert = request.app.state.finbert
+        finbert = getattr(request.app.state, "finbert", None)
         if finbert is None:
-            from transformers import pipeline, BertTokenizer, BertForSequenceClassification
-            model_name = "yiyanghkust/finbert-tone"
-            model = BertForSequenceClassification.from_pretrained(model_name, num_labels=3)
-            tokenizer = BertTokenizer.from_pretrained(model_name)
-            finbert = pipeline("sentiment-analysis", model=model, tokenizer=tokenizer)
+            def load_model():
+                from transformers import pipeline, BertTokenizer, BertForSequenceClassification
+                model_name = "yiyanghkust/finbert-tone"
+                model = BertForSequenceClassification.from_pretrained(model_name, num_labels=3)
+                tokenizer = BertTokenizer.from_pretrained(model_name)
+                return pipeline("sentiment-analysis", model=model, tokenizer=tokenizer)
+            finbert = await asyncio.to_thread(load_model)
             request.app.state.finbert = finbert
 
-        result = finbert(headline)[0]
-        # finbert-tone returns 'Positive', 'Negative', 'Neutral'
-        return result['label'].lower()
+        def run_inference(f, hs):
+            # The pipeline handles batching natively when passed a list
+            results = f(hs)
+            return [res['label'].lower() for res in results]
+            
+        return await asyncio.to_thread(run_inference, finbert, headlines)
     except Exception as e:
         import traceback
         traceback.print_exc()
-        return "neutral"
+        return ["neutral"] * len(headlines)
 
 
 # ---------------------------------------------------------------------------
@@ -95,12 +118,60 @@ async def news(
     _to   = to_date   or today
     _from = from_date or (today - timedelta(days=7))
 
-    raw_articles = await finnhub.get_company_news(
-        request,
-        symbol=symbol,
-        from_date=str(_from),
-        to_date=str(_to),
-    )
+    normalized_symbol = normalize_symbol(symbol)
+    
+    # Check cache first
+    cache_key = f"{normalized_symbol}_{_from}_{_to}_{limit}"
+    cached_response = _get_from_cache(cache_key)
+    if cached_response:
+        return cached_response
+
+    # Track ticker in MongoDB for background worker
+    try:
+        from app.database import get_db
+        db = get_db()
+        await db.tracked_tickers.update_one(
+            {"ticker": symbol.upper()},
+            {"$set": {"ticker": symbol.upper()}},
+            upsert=True
+        )
+    except Exception as e:
+        print(f"Error tracking ticker {symbol}: {e}")
+
+    raw_articles = []
+    try:
+        raw_articles = await finnhub.get_company_news(
+            request,
+            symbol=normalized_symbol,
+            from_date=str(_from),
+            to_date=str(_to),
+        )
+    except Exception as exc:
+        print(f"Finnhub news fetch failed for {normalized_symbol}: {exc}")
+
+    if not raw_articles:
+        domestic_news = await fetch_domestic_news(normalized_symbol)
+        raw_articles = [
+            {
+                "id": idx,
+                "datetime": item.get("datetime", int(datetime.now(timezone.utc).timestamp())),
+                "headline": item.get("headline", ""),
+                "summary": "",
+                "source": item.get("source", "domestic_rss"),
+                "url": item.get("url", ""),
+            }
+            for idx, item in enumerate(domestic_news)
+            if item.get("headline")
+        ]
+
+    # Filter out empty headlines and limit first
+    valid_raw_articles = [item for item in raw_articles if item.get("headline")][:limit]
+    
+    # Extract headlines for batch sentiment analysis
+    headlines = [item.get("headline", "") for item in valid_raw_articles]
+    
+    # Process sentiments in batch
+    sentiments = await _tag_sentiment_batch(request, headlines)
 
     articles = [
         NewsItem(
@@ -110,16 +181,20 @@ async def news(
             summary=item.get("summary", ""),
             source=item.get("source", ""),
             url=item.get("url", ""),
-            sentiment=_tag_sentiment(request, item.get("headline", "")),
+            sentiment=sentiments[idx] if idx < len(sentiments) else "neutral",
         )
-        for item in raw_articles[:limit]
-        if item.get("headline")  # skip empty articles
+        for idx, item in enumerate(valid_raw_articles)
     ]
 
-    return NewsResponse(
-        symbol=symbol.upper(),
+    response = NewsResponse(
+        symbol=normalized_symbol.upper(),
         from_date=str(_from),
         to_date=str(_to),
         count=len(articles),
         articles=articles,
     )
+    
+    # Save to cache before returning
+    _set_in_cache(cache_key, response)
+    
+    return response
