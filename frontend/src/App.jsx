@@ -173,7 +173,7 @@ function App() {
 
     try {
       const newsRes = await axios.get(`${API_BASE_URL}/news`, {
-        params: { symbol: activeTicker, limit: 10 }
+        params: { symbol: activeTicker, limit: 25 }
       });
       setNews(newsRes.data.articles || []);
     } catch (error) {
@@ -216,18 +216,43 @@ function App() {
   const trend = getTrendData();
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans selection:bg-[#00b386]/20">
+    <div className="min-h-screen bg-[#0b0f19] text-slate-100 font-sans selection:bg-[#00d09c]/20 transition-colors duration-300">
       
-      {/* Navbar - Light Mode */}
-      <nav className="bg-white border-b border-gray-200 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 sticky top-0 z-50 shadow-sm">
+      {/* Full-Screen Loading Overlay with MoneyFlix Logo */}
+      {loading && (
+        <div className="fixed inset-0 bg-[#0b0f19]/90 backdrop-blur-md z-[100] flex flex-col items-center justify-center transition-all duration-300">
+          <div className="relative flex flex-col items-center gap-6">
+            {/* Outer spinning ring */}
+            <div className="w-28 h-28 rounded-full border-4 border-[#00d09c]/10 border-t-[#00d09c] animate-spin"></div>
+            
+            {/* Inner pulsing logo icon */}
+            <div className="absolute top-8 w-12 h-12 flex items-center justify-center">
+              <Activity className="w-8 h-8 text-[#00d09c] animate-pulse" />
+            </div>
+            
+            {/* Pulsing loading text */}
+            <div className="flex flex-col items-center text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+                Money<span className="text-[#00d09c]">Flix</span>
+              </h2>
+              <p className="text-xs font-semibold text-slate-400 mt-2 tracking-widest uppercase animate-pulse">
+                Fetching Real-time Market Signals...
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Navbar - Groww Dark Mode */}
+      <nav className="bg-[#0b0f19]/75 backdrop-blur-md border-b border-slate-800/80 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 sticky top-0 z-50 shadow-lg">
         <div className="flex items-center gap-3">
-          <Activity className="w-8 h-8 text-[#00b386]" />
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-            Money<span className="text-[#00b386]">Flix</span>
+          <Activity className="w-8 h-8 text-[#00d09c] transition-transform duration-300 hover:rotate-12" />
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            Money<span className="text-[#00d09c]">Flix</span>
           </h1>
-          <div className="hidden md:flex items-center gap-2 ml-4 px-3 py-1 rounded-full bg-gray-50 border border-gray-200">
-            <div className={`w-2 h-2 rounded-full ${marketStatus ? 'bg-[#00b386] animate-pulse' : 'bg-gray-400'}`}></div>
-            <span className="text-xs font-semibold text-gray-600">{marketStatus ? 'Market Live' : 'Market Closed'}</span>
+          <div className="hidden md:flex items-center gap-2 ml-4 px-3 py-1 rounded-full bg-slate-900/50 border border-slate-800">
+            <div className={`w-2 h-2 rounded-full ${marketStatus ? 'bg-[#00d09c] animate-pulse' : 'bg-slate-500'}`}></div>
+            <span className="text-xs font-semibold text-slate-400">{marketStatus ? 'Market Live' : 'Market Closed'}</span>
           </div>
         </div>
         
@@ -239,16 +264,16 @@ function App() {
             onFocus={() => query.trim().length > 1 && setShowDropdown(true)}
             onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
             placeholder="Search stocks (e.g. RELIANCE)"
-            className="w-full px-4 py-2.5 bg-gray-100 border border-transparent rounded-xl focus:outline-none focus:bg-white focus:border-[#00b386] focus:ring-4 focus:ring-[#00b386]/10 transition-all text-sm font-medium placeholder-gray-500 text-gray-900"
+            className="w-full px-4 py-2.5 bg-slate-900/60 border border-slate-800 rounded-xl focus:outline-none focus:bg-slate-950 focus:border-[#00d09c] focus:ring-4 focus:ring-[#00d09c]/10 transition-all text-sm font-medium placeholder-slate-500 text-white"
           />
-          <Search className="w-4 h-4 absolute right-4 top-3.5 text-gray-400 pointer-events-none" />
+          <Search className="w-4 h-4 absolute right-4 top-3.5 text-slate-500 pointer-events-none" />
           
           {/* Autocomplete Dropdown */}
           {showDropdown && (
-            <div className="absolute top-full left-0 mt-2 w-full bg-white border border-gray-100 rounded-xl shadow-xl z-50 max-h-64 overflow-y-auto custom-scrollbar">
+            <div className="absolute top-full left-0 mt-2 w-full bg-[#0d1324] border border-slate-800 rounded-xl shadow-2xl z-50 max-h-64 overflow-y-auto custom-scrollbar">
               {isSearching ? (
-                 <div className="p-4 text-sm text-gray-500 text-center flex items-center justify-center gap-2 font-medium">
-                   <Activity className="w-4 h-4 animate-spin text-[#00b386]" /> Searching...
+                 <div className="p-4 text-sm text-slate-400 text-center flex items-center justify-center gap-2 font-medium">
+                   <Activity className="w-4 h-4 animate-spin text-[#00d09c]" /> Searching...
                  </div>
               ) : searchResults.length > 0 ? (
                  searchResults.map(result => (
@@ -258,14 +283,14 @@ function App() {
                        const found = FAMOUS_STOCKS.find(s => s.symbol.includes(result.symbol));
                        handleSelectStock(result.symbol, found ? found.token : '3045'); 
                      }}
-                     className="p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 transition-colors last:border-b-0 flex flex-col gap-1"
+                     className="p-3 hover:bg-slate-800/60 cursor-pointer border-b border-slate-800/50 transition-colors last:border-b-0 flex flex-col gap-1"
                    >
-                     <div className="font-bold text-sm text-gray-900">{result.symbol}</div>
-                     <div className="text-xs text-gray-500 truncate">{result.description}</div>
+                     <div className="font-bold text-sm text-white">{result.symbol}</div>
+                     <div className="text-xs text-slate-400 truncate">{result.description}</div>
                    </div>
                  ))
               ) : (
-                 <div className="p-4 text-sm text-gray-500 text-center font-medium">No results found</div>
+                 <div className="p-4 text-sm text-slate-400 text-center font-medium">No results found</div>
               )}
             </div>
           )}
@@ -275,32 +300,32 @@ function App() {
       <div className="max-w-7xl mx-auto p-4 lg:p-8 grid grid-cols-1 lg:grid-cols-4 gap-8">
         
         {/* LEFT SIDEBAR: Watchlist & Portfolio */}
-        <div className="lg:col-span-1 flex flex-col bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm h-[calc(100vh-140px)] sticky top-[100px]">
-          <div className="flex p-2 gap-2 border-b border-gray-100 bg-gray-50/50">
+        <div className="lg:col-span-1 flex flex-col bg-[#0d1324] border border-slate-800 rounded-2xl overflow-hidden shadow-md h-[calc(100vh-140px)] sticky top-[100px] transition-all duration-300">
+          <div className="flex p-2 gap-2 border-b border-slate-800/80 bg-slate-950/40">
             <button 
               onClick={() => setActiveTab('famous')}
-              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'famous' ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:bg-gray-100'}`}
+              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'famous' ? 'bg-slate-900 border border-slate-800 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'}`}
             >
               Watchlist
             </button>
             <button 
               onClick={() => setActiveTab('portfolio')}
-              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'portfolio' ? 'bg-white text-gray-900 shadow-sm border border-gray-200' : 'text-gray-500 hover:bg-gray-100'}`}
+              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'portfolio' ? 'bg-slate-900 border border-slate-800 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/30'}`}
             >
               Portfolio
             </button>
           </div>
           
-          <div className="overflow-y-auto p-2 flex-1 custom-scrollbar space-y-1">
+          <div className="overflow-y-auto p-2 flex-1 custom-scrollbar space-y-1 bg-slate-950/10">
             {activeTab === 'famous' ? (
               FAMOUS_STOCKS.map(stock => (
                 <div 
                   key={stock.symbol}
                   onClick={() => handleSelectStock(stock.symbol, stock.token)}
-                  className={`p-3 rounded-xl cursor-pointer transition-all border ${activeTicker === stock.symbol ? 'bg-gray-50 border-gray-200' : 'bg-transparent border-transparent hover:bg-gray-50'}`}
+                  className={`p-3 rounded-xl cursor-pointer transition-all border active:scale-[0.98] ${activeTicker === stock.symbol ? 'bg-[#00d09c]/5 border-[#00d09c]/30 text-white shadow-[0_0_15px_rgba(0,208,156,0.03)]' : 'bg-transparent border-transparent hover:bg-slate-800/20 text-slate-300 hover:text-white'}`}
                 >
-                  <p className="font-bold text-sm text-gray-900">{stock.symbol}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{stock.name}</p>
+                  <p className="font-bold text-sm">{stock.symbol}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{stock.name}</p>
                 </div>
               ))
             ) : (
@@ -308,18 +333,18 @@ function App() {
                 <div 
                   key={stock.symbol}
                   onClick={() => handleSelectStock(stock.symbol, stock.token)}
-                  className={`group flex justify-between items-center p-3 rounded-xl cursor-pointer transition-all border ${activeTicker === stock.symbol ? 'bg-gray-50 border-gray-200' : 'bg-transparent border-transparent hover:bg-gray-50'}`}
+                  className={`group flex justify-between items-center p-3 rounded-xl cursor-pointer transition-all border active:scale-[0.98] ${activeTicker === stock.symbol ? 'bg-[#00d09c]/5 border-[#00d09c]/30 text-white shadow-[0_0_15px_rgba(0,208,156,0.03)]' : 'bg-transparent border-transparent hover:bg-slate-800/20 text-slate-300 hover:text-white'}`}
                 >
-                  <p className="font-bold text-sm text-gray-900">{stock.symbol}</p>
+                  <p className="font-bold text-sm">{stock.symbol}</p>
                   <button 
                     onClick={(e) => removeFromPortfolio(stock.symbol, e)}
-                    className="text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all p-1"
+                    className="text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all p-1"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               )) : (
-                <div className="text-center text-gray-500 py-10 text-sm font-medium">
+                <div className="text-center text-slate-500 py-10 text-sm font-medium">
                   Your portfolio is empty. <br/> Search for a stock to add it.
                 </div>
               )
@@ -331,14 +356,14 @@ function App() {
         <div className="lg:col-span-3 flex flex-col gap-8">
           
           {/* Main Chart Card (Groww Style) */}
-          <div className="bg-white border border-gray-100 p-8 rounded-2xl shadow-sm flex flex-col min-h-[500px]">
+          <div className="bg-[#0d1324] border border-slate-800 p-8 rounded-2xl shadow-md flex flex-col min-h-[500px] transition-all duration-300">
             
             {/* Header: Title and Massive Price */}
             <div className="flex flex-col md:flex-row justify-between items-start mb-10 gap-4">
                <div>
-                  <h2 className="text-3xl font-extrabold tracking-tight text-gray-900 break-words mb-2">{activeTicker}</h2>
+                  <h2 className="text-3xl font-extrabold tracking-tight text-white break-words mb-2">{activeTicker}</h2>
                   <div className="flex items-baseline gap-3">
-                     <p className="text-5xl font-bold tracking-tight text-gray-900">
+                     <p className="text-5xl font-bold tracking-tight text-white">
                         {price ? `₹${price.toLocaleString('en-IN', {minimumFractionDigits: 2})}` : '---'}
                      </p>
                      {price && chartData.length > 0 && (
@@ -350,12 +375,12 @@ function App() {
                </div>
                
                <div className="flex flex-col items-end gap-3">
-                  <div className="flex bg-gray-50 p-1 rounded-xl border border-gray-100">
+                  <div className="flex bg-slate-950/50 p-1 rounded-xl border border-slate-800/80">
                     {['FIFTEEN_MINUTE', 'ONE_HOUR', 'ONE_DAY'].map(interval => (
                       <button 
                         key={interval}
                         onClick={() => setChartInterval(interval)}
-                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${chartInterval === interval ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+                        className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${chartInterval === interval ? 'bg-[#00d09c]/10 border border-[#00d09c]/25 text-[#00d09c] shadow-sm' : 'text-slate-400 hover:text-white hover:bg-slate-900/30'}`}
                       >
                         {interval === 'FIFTEEN_MINUTE' ? '15M' : interval === 'ONE_HOUR' ? '1H' : '1D'}
                       </button>
@@ -363,12 +388,12 @@ function App() {
                   </div>
                   
                   {!isStockInPortfolio ? (
-                    <button onClick={addToPortfolio} className="px-5 py-2.5 bg-[#00b386] hover:bg-[#009b74] text-white font-bold rounded-xl transition-all shadow-lg shadow-[#00b386]/20 flex items-center gap-2 text-sm active:scale-95">
-                      <Plus className="w-4 h-4" /> Add to Portfolio
+                    <button onClick={addToPortfolio} className="px-5 py-2.5 bg-[#00d09c] hover:bg-[#00e0a8] text-slate-950 font-bold rounded-xl transition-all shadow-lg shadow-[#00d09c]/15 flex items-center gap-2 text-sm active:scale-95">
+                      <Plus className="w-4 h-4 stroke-[3]" /> Add to Portfolio
                     </button>
                   ) : (
-                    <div className="px-5 py-2.5 bg-gray-100 text-gray-600 font-bold rounded-xl flex items-center gap-2 text-sm border border-gray-200">
-                      <Check className="w-4 h-4 text-[#00b386]" /> In Portfolio
+                    <div className="px-5 py-2.5 bg-slate-900/80 text-slate-400 font-bold rounded-xl flex items-center gap-2 text-sm border border-slate-800/80">
+                      <Check className="w-4 h-4 text-[#00d09c]" /> In Portfolio
                     </div>
                   )}
                </div>
@@ -381,7 +406,7 @@ function App() {
                   <AreaChart data={chartData} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="colorTrend" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={trend.color} stopOpacity={0.2}/>
+                        <stop offset="5%" stopColor={trend.color} stopOpacity={0.25}/>
                         <stop offset="95%" stopColor={trend.color} stopOpacity={0}/>
                       </linearGradient>
                     </defs>
@@ -394,9 +419,9 @@ function App() {
                       hide={true} // Hide Y axis for pure curve look
                     />
                     <Tooltip 
-                      contentStyle={{ backgroundColor: '#fff', borderColor: '#f3f4f6', borderRadius: '12px', color: '#111827', padding: '12px 16px', boxShadow: '0 10px 25px -5px rgb(0 0 0 / 0.1)' }}
+                      contentStyle={{ backgroundColor: '#0d1324', borderColor: '#1e293b', borderRadius: '12px', color: '#fff', padding: '12px 16px', boxShadow: '0 10px 25px -5px rgb(0 0 0 / 0.3)' }}
                       itemStyle={{ color: trend.color, fontWeight: 'bold', fontSize: '16px' }}
-                      labelStyle={{ color: '#6b7280', marginBottom: '4px', fontSize: '12px', fontWeight: '600' }}
+                      labelStyle={{ color: '#94a3b8', marginBottom: '4px', fontSize: '12px', fontWeight: '600' }}
                       labelFormatter={(label, payload) => payload?.[0]?.payload?.fullDate || label}
                       formatter={(value) => [`₹${value.toLocaleString('en-IN', {minimumFractionDigits: 2})}`, 'Price']}
                     />
@@ -407,47 +432,47 @@ function App() {
                       strokeWidth={3} 
                       fillOpacity={1} 
                       fill="url(#colorTrend)" 
-                      activeDot={{ r: 6, fill: trend.color, stroke: '#fff', strokeWidth: 3 }} 
+                      activeDot={{ r: 6, fill: trend.color, stroke: '#0d1324', strokeWidth: 3 }} 
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3">
-                  <Clock className="w-10 h-10 opacity-30" />
-                  <p className="font-medium">{loading ? 'Loading market data...' : 'No historical data available'}</p>
+                <div className="flex flex-col items-center justify-center h-full text-slate-500 gap-3">
+                  <Clock className="w-10 h-10 opacity-30 animate-pulse text-[#00d09c]" />
+                  <p className="font-medium">No historical data available</p>
                 </div>
               )}
             </div>
           </div>
 
           {/* Sentiment News Feed */}
-          <div className="bg-white border border-gray-100 p-8 rounded-2xl shadow-sm">
+          <div className="bg-[#0d1324] border border-slate-800 p-8 rounded-2xl shadow-md transition-all duration-300">
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between mb-6">
-              <h3 className="font-extrabold text-lg text-gray-900 flex items-center gap-2">
+              <h3 className="font-extrabold text-lg text-white flex items-center gap-2">
                  AI Sentiment Feed
               </h3>
               {recommendation && (
-                <div className={`rounded-xl border px-4 py-3 text-sm ${
+                <div className={`rounded-xl border px-4 py-3 text-sm transition-all duration-300 ${
                   recommendation.metrics?.action === 'BUY'
-                    ? 'border-emerald-200 bg-emerald-50'
+                    ? 'border-emerald-950 bg-emerald-950/20 text-emerald-400'
                     : recommendation.metrics?.action === 'SELL'
-                      ? 'border-rose-200 bg-rose-50'
-                      : 'border-amber-200 bg-amber-50'
+                      ? 'border-rose-950 bg-rose-950/20 text-rose-400'
+                      : 'border-amber-950 bg-amber-950/20 text-amber-400'
                 }`}>
-                  <div className="font-semibold text-gray-900">Simple action</div>
-                  <div className={`mt-1 font-bold ${
+                  <div className="font-semibold text-slate-400">Simple action</div>
+                  <div className={`mt-1 font-extrabold ${
                     recommendation.metrics?.action === 'BUY'
-                      ? 'text-emerald-700'
+                      ? 'text-[#00d09c]'
                       : recommendation.metrics?.action === 'SELL'
-                        ? 'text-rose-700'
-                        : 'text-amber-700'
+                        ? 'text-rose-400'
+                        : 'text-amber-400'
                   }`}>
                     {recommendation.metrics?.action || 'HOLD'}
                   </div>
-                  <div className="text-gray-700 mt-1">
+                  <div className="text-slate-300 mt-1 max-w-xs text-xs">
                     {recommendation.metrics?.action_reason || 'No signal yet'}
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="text-[10px] text-slate-500 mt-1 font-bold">
                     Confidence {Math.round((recommendation.metrics?.statistical_confidence || 0) * 100)}%
                   </div>
                 </div>
@@ -462,14 +487,14 @@ function App() {
                     target="_blank" 
                     rel="noreferrer"
                     key={idx} 
-                    className="group block p-5 rounded-xl border border-gray-100 bg-white hover:border-gray-300 hover:shadow-md transition-all"
+                    className="group block p-5 rounded-xl border border-slate-800 bg-[#0b0f19]/60 hover:border-[#00d09c]/40 hover:bg-slate-800/10 hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(0,208,156,0.04)] transition-all duration-300"
                   >
                     <div className="flex justify-between items-start mb-3">
-                      <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{item.source}</span>
+                      <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{item.source}</span>
                       <span className={`flex items-center text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-widest ${
-                         item.sentiment === 'positive' ? 'bg-[#00b386]/10 text-[#00b386]' :
-                         item.sentiment === 'negative' ? 'bg-[#eb5b3c]/10 text-[#eb5b3c]' :
-                         'bg-gray-100 text-gray-600'
+                         item.sentiment === 'positive' ? 'bg-[#00d09c]/10 text-[#00d09c] border border-[#00d09c]/20' :
+                         item.sentiment === 'negative' ? 'bg-rose-950/30 text-rose-400 border border-rose-900/30' :
+                         'bg-slate-900/50 text-slate-400 border border-slate-800'
                       }`}>
                         {item.sentiment === 'positive' && <TrendingUp className="w-3 h-3 mr-1.5"/>}
                         {item.sentiment === 'negative' && <TrendingDown className="w-3 h-3 mr-1.5"/>}
@@ -477,14 +502,20 @@ function App() {
                         {item.sentiment}
                       </span>
                     </div>
-                    <p className="text-sm font-bold leading-relaxed text-gray-900 group-hover:text-[#00b386] transition-colors line-clamp-3">
+                    <p className="text-sm font-bold leading-relaxed text-slate-300 group-hover:text-[#00d09c] transition-colors line-clamp-3">
                       {item.headline}
                     </p>
                   </a>
                 ))
               ) : (
-                <div className="col-span-full text-gray-500 text-center py-12 text-sm bg-gray-50 rounded-xl border border-gray-100 border-dashed font-medium">
-                  {loading ? 'Analyzing news streams...' : 'No news found for this ticker.'}
+                <div className="col-span-full text-slate-500 text-center py-12 text-sm bg-slate-950/40 rounded-xl border border-slate-800 border-dashed font-medium">
+                  {loading ? (
+                    <span className="animate-pulse flex items-center justify-center gap-2">
+                      <Activity className="w-4 h-4 animate-spin text-[#00d09c]" /> Analyzing news streams...
+                    </span>
+                  ) : (
+                    `No news found in database for ${activeTicker}.`
+                  )}
                 </div>
               )}
             </div>

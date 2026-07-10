@@ -118,7 +118,7 @@ async def news(
     _to   = to_date   or today
     _from = from_date or (today - timedelta(days=7))
 
-    normalized_symbol = normalize_symbol(symbol)
+    normalized_symbol = normalize_symbol(symbol).upper()
     
     # Check cache first
     cache_key = f"{normalized_symbol}_{_from}_{_to}_{limit}"
@@ -138,56 +138,167 @@ async def news(
     except Exception as e:
         print(f"Error tracking ticker {symbol}: {e}")
 
-    raw_articles = []
+    # Fetch and cache from the external API endpoint in the background
+    now = datetime.now(timezone.utc)
     try:
-        raw_articles = await finnhub.get_company_news(
-            request,
-            symbol=normalized_symbol,
-            from_date=str(_from),
-            to_date=str(_to),
-        )
+        last_update_doc = await db.news_cache_metadata.find_one({"_id": "last_fetch"})
+        should_fetch = True
+        if last_update_doc:
+            last_fetch = last_update_doc["timestamp"]
+            if last_fetch.tzinfo is None:
+                last_fetch = last_fetch.replace(tzinfo=timezone.utc)
+            # If fetched within the last 10 minutes, skip fetching
+            if now - last_fetch < timedelta(minutes=10):
+                should_fetch = False
+                
+        if should_fetch:
+            async def background_fetch_and_cache():
+                try:
+                    print("Background fetching articles from Render news pipeline API...")
+                    client = request.app.state.http_client
+                    import httpx
+                    # Render API endpoint returning all parsed articles
+                    resp = await client.get("https://news-pipeline-iqtb.onrender.com/api/articles", timeout=20.0)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        articles_data = data.get("data", [])
+                        
+                        if articles_data:
+                            from pymongo import UpdateOne
+                            operations = []
+                            for art in articles_data:
+                                published_str = art.get("published_at") or art.get("created_at")
+                                dt = None
+                                if published_str:
+                                    try:
+                                        clean_pub = published_str.replace("T", " ").strip()
+                                        if "." in clean_pub:
+                                            clean_pub = clean_pub.split(".")[0]
+                                        dt = datetime.strptime(clean_pub, "%Y-%m-%d %H:%M:%S")
+                                        dt = dt.replace(tzinfo=timezone.utc)
+                                    except:
+                                        dt = datetime.now(timezone.utc)
+                                else:
+                                    dt = datetime.now(timezone.utc)
+                                    
+                                doc = {
+                                    "_id": art["url_hash"],
+                                    "title": art.get("title", ""),
+                                    "description": art.get("description", ""),
+                                    "content": art.get("content", ""),
+                                    "url": art.get("url", ""),
+                                    "source": art.get("source", ""),
+                                    "published_at": dt,
+                                    "sentiment": art.get("sentiment", {}),
+                                    "keywords": art.get("keywords", [])
+                                }
+                                operations.append(
+                                    UpdateOne({"_id": doc["_id"]}, {"$set": doc}, upsert=True)
+                                )
+                            
+                            if operations:
+                                await db.rendered_articles.bulk_write(operations)
+                                
+                        # Update last fetch timestamp
+                        await db.news_cache_metadata.update_one(
+                            {"_id": "last_fetch"},
+                            {"$set": {"timestamp": now}},
+                            upsert=True
+                        )
+                        print("Background news cache update complete.")
+                except Exception as bg_exc:
+                    print(f"Background news fetch/cache failed: {bg_exc}")
+
+            # Check if MongoDB is empty
+            total_cached = await db.rendered_articles.count_documents({})
+            if total_cached == 0:
+                # If database has zero news, block and fetch synchronously so user sees news on first load
+                await background_fetch_and_cache()
+            else:
+                # Stale-While-Revalidate: fetch in background, return current cache instantly
+                asyncio.create_task(background_fetch_and_cache())
     except Exception as exc:
-        print(f"Finnhub news fetch failed for {normalized_symbol}: {exc}")
+        print(f"Failed to trigger cache revalidation: {exc}")
 
-    # Always fetch Google News as well to ensure plenty of coverage
-    domestic_news = await fetch_domestic_news(normalized_symbol)
-    domestic_articles = [
-        {
-            "id": idx + 10000, # avoid id collision
-            "datetime": item.get("datetime", int(datetime.now(timezone.utc).timestamp())),
-            "headline": item.get("headline", ""),
-            "summary": "",
-            "source": item.get("source", "google_news"),
-            "url": item.get("url", ""),
+    # Build keywords to search/filter from MongoDB database based on stock name or company name
+    clean_symbol = normalized_symbol.split('-')[0].upper()
+    keywords = [clean_symbol]
+    
+    FAMOUS_MAPPINGS = {
+        "SBIN": ["State Bank", "SBI"],
+        "RELIANCE": ["Reliance"],
+        "TCS": ["TCS", "Tata Consultancy"],
+        "INFY": ["Infosys"],
+        "HDFCBANK": ["HDFC Bank", "HDFC"]
+    }
+    
+    if clean_symbol in FAMOUS_MAPPINGS:
+        keywords.extend(FAMOUS_MAPPINGS[clean_symbol])
+        
+    # Resolve company name from Finnhub to add as keyword
+    try:
+        search_res = await finnhub.search_symbols(request, clean_symbol)
+        for item in search_res.get("result", []):
+            sym = item.get("symbol", "").upper()
+            if sym.startswith(clean_symbol):
+                description = item.get("description", "")
+                if description:
+                    clean_desc = description.upper()
+                    for word in ["INC", "CORP", "LTD", "CO", "PLC", "GROUP", "CLASS A", "CLASS B"]:
+                        clean_desc = re.sub(rf"\b{word}\b", "", clean_desc)
+                    clean_desc = clean_desc.strip()
+                    if clean_desc and clean_desc not in keywords:
+                        keywords.append(clean_desc)
+                break
+    except Exception as e:
+        print(f"Error resolving company name for symbol {symbol}: {e}")
+
+    # Filter/search database
+    articles = []
+    try:
+        # Construct regex OR pattern
+        regex_pattern = "|".join([re.escape(k) for k in keywords])
+        mongo_query = {
+            "$or": [
+                {"title": {"$regex": regex_pattern, "$options": "i"}},
+                {"description": {"$regex": regex_pattern, "$options": "i"}},
+                {"keywords": {"$regex": regex_pattern, "$options": "i"}}
+            ]
         }
-        for idx, item in enumerate(domestic_news)
-        if item.get("headline")
-    ]
-    
-    # Combine Finnhub and Google News
-    raw_articles.extend(domestic_articles)
-
-    # Filter out empty headlines and limit first
-    valid_raw_articles = [item for item in raw_articles if item.get("headline")][:limit]
-    
-    # Extract headlines for batch sentiment analysis
-    headlines = [item.get("headline", "") for item in valid_raw_articles]
-    
-    # Process sentiments in batch
-    sentiments = await _tag_sentiment_batch(request, headlines)
-
-    articles = [
-        NewsItem(
-            id=item.get("id", 0),
-            datetime=item.get("datetime", 0),
-            headline=item.get("headline", ""),
-            summary=item.get("summary", ""),
-            source=item.get("source", ""),
-            url=item.get("url", ""),
-            sentiment=sentiments[idx] if idx < len(sentiments) else "neutral",
-        )
-        for idx, item in enumerate(valid_raw_articles)
-    ]
+        cursor = db.rendered_articles.find(mongo_query).sort("published_at", -1).limit(limit)
+        cached_articles = await cursor.to_list(length=limit)
+        
+        import hashlib
+        for idx, doc in enumerate(cached_articles):
+            dt_val = doc.get("published_at")
+            if isinstance(dt_val, datetime):
+                ts = int(dt_val.timestamp())
+            else:
+                ts = int(time.time())
+                
+            polarity = doc.get("sentiment", {}).get("polarity", 0.0)
+            if polarity > 0.05:
+                sentiment_label = "positive"
+            elif polarity < -0.05:
+                sentiment_label = "negative"
+            else:
+                sentiment_label = "neutral"
+                
+            stable_id = int(hashlib.md5(doc["_id"].encode()).hexdigest(), 16) % (10**8)
+            
+            articles.append(
+                NewsItem(
+                    id=stable_id,
+                    datetime=ts,
+                    headline=doc.get("title", ""),
+                    summary=doc.get("description", "") or doc.get("content", ""),
+                    source=doc.get("source", ""),
+                    url=doc.get("url", ""),
+                    sentiment=sentiment_label
+                )
+            )
+    except Exception as exc:
+        print(f"Failed to query/parse MongoDB cached news: {exc}")
 
     response = NewsResponse(
         symbol=normalized_symbol.upper(),
