@@ -3,7 +3,7 @@ import axios from 'axios';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Search, TrendingUp, TrendingDown, Minus, Activity, Plus, Trash2, Clock, Check } from 'lucide-react';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8005/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
 
 const FAMOUS_STOCKS = [
   { symbol: 'SBIN-EQ', token: '3045', name: 'State Bank of India' },
@@ -118,39 +118,43 @@ function App() {
   // Fetch Data
   const fetchData = async () => {
     setLoading(true);
+    
     try {
       const priceRes = await axios.get(`${API_BASE_URL}/price`, {
         params: { exchange: exchange, tradingsymbol: activeTicker, symboltoken: symbolToken }
       });
       setPrice(priceRes.data.ltp);
+    } catch (error) {
+      console.error("Error fetching price:", error);
+    }
 
-      const todayDate = new Date();
-      const pastDate = new Date();
-      
-      if (chartInterval === 'ONE_DAY') {
-        pastDate.setDate(todayDate.getDate() - 30);
-      } else if (chartInterval === 'ONE_HOUR') {
-        pastDate.setDate(todayDate.getDate() - 7);
-      } else if (chartInterval === 'FIFTEEN_MINUTE') {
-        pastDate.setDate(todayDate.getDate() - 2);
-      }
+    const todayDate = new Date();
+    const pastDate = new Date();
+    
+    if (chartInterval === 'ONE_DAY') {
+      pastDate.setDate(todayDate.getDate() - 30);
+    } else if (chartInterval === 'ONE_HOUR') {
+      pastDate.setDate(todayDate.getDate() - 7);
+    } else if (chartInterval === 'FIFTEEN_MINUTE') {
+      pastDate.setDate(todayDate.getDate() - 2);
+    }
 
-      const formatDate = (date) => {
-        const yyyy = date.getFullYear();
-        const mm = String(date.getMonth() + 1).padStart(2, '0');
-        const dd = String(date.getDate()).padStart(2, '0');
-        const hh = String(date.getHours()).padStart(2, '0');
-        const min = String(date.getMinutes()).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
-      };
+    const formatDate = (date) => {
+      const yyyy = date.getFullYear();
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
+      const hh = String(date.getHours()).padStart(2, '0');
+      const min = String(date.getMinutes()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+    };
 
-      const fromdate = formatDate(pastDate);
-      const todate = formatDate(todayDate);
-      
+    const fromdate = formatDate(pastDate);
+    const todate = formatDate(todayDate);
+    
+    try {
       const chartRes = await axios.get(`${API_BASE_URL}/chart`, {
         params: { exchange, symboltoken: symbolToken, interval: chartInterval, fromdate, todate }
       });
-      
       if (chartRes.data && chartRes.data.data) {
           const formattedData = chartRes.data.data.map(item => ({
               date: chartInterval === 'ONE_DAY' ? item[0].split('T')[0] : item[0].split('T')[1].substring(0, 5),
@@ -163,25 +167,29 @@ function App() {
           }));
           setChartData(formattedData);
       }
+    } catch (error) {
+      console.error("Error fetching chart data:", error);
+    }
 
+    try {
       const newsRes = await axios.get(`${API_BASE_URL}/news`, {
         params: { symbol: activeTicker, limit: 10 }
       });
       setNews(newsRes.data.articles || []);
-
-      try {
-        const recommendationRes = await axios.get(`${API_BASE_URL}/recommendation`, {
-          params: { ticker: activeTicker }
-        });
-        setRecommendation(recommendationRes.data || null);
-      } catch (recommendationError) {
-        console.error('Recommendation error', recommendationError);
-        setRecommendation(null);
-      }
-
     } catch (error) {
-      console.error("Error fetching data:", error);
+      console.error("Error fetching news:", error);
     }
+
+    try {
+      const recommendationRes = await axios.get(`${API_BASE_URL}/recommendation`, {
+        params: { ticker: activeTicker }
+      });
+      setRecommendation(recommendationRes.data || null);
+    } catch (error) {
+      console.error('Recommendation error', error);
+      setRecommendation(null);
+    }
+
     setLoading(false);
   };
 

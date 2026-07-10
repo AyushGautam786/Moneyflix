@@ -15,6 +15,7 @@ import asyncio
 from datetime import date, timedelta, datetime, timezone
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
+from transformers import pipeline, BertTokenizer, BertForSequenceClassification
 
 from app.services import finnhub
 from app.services.scraper import fetch_domestic_news
@@ -45,7 +46,6 @@ async def _tag_sentiment_batch(request: Request, headlines: list[str]) -> list[s
         finbert = getattr(request.app.state, "finbert", None)
         if finbert is None:
             def load_model():
-                from transformers import pipeline, BertTokenizer, BertForSequenceClassification
                 model_name = "yiyanghkust/finbert-tone"
                 model = BertForSequenceClassification.from_pretrained(model_name, num_labels=3)
                 tokenizer = BertTokenizer.from_pretrained(model_name)
@@ -149,20 +149,23 @@ async def news(
     except Exception as exc:
         print(f"Finnhub news fetch failed for {normalized_symbol}: {exc}")
 
-    if not raw_articles:
-        domestic_news = await fetch_domestic_news(normalized_symbol)
-        raw_articles = [
-            {
-                "id": idx,
-                "datetime": item.get("datetime", int(datetime.now(timezone.utc).timestamp())),
-                "headline": item.get("headline", ""),
-                "summary": "",
-                "source": item.get("source", "domestic_rss"),
-                "url": item.get("url", ""),
-            }
-            for idx, item in enumerate(domestic_news)
-            if item.get("headline")
-        ]
+    # Always fetch Google News as well to ensure plenty of coverage
+    domestic_news = await fetch_domestic_news(normalized_symbol)
+    domestic_articles = [
+        {
+            "id": idx + 10000, # avoid id collision
+            "datetime": item.get("datetime", int(datetime.now(timezone.utc).timestamp())),
+            "headline": item.get("headline", ""),
+            "summary": "",
+            "source": item.get("source", "google_news"),
+            "url": item.get("url", ""),
+        }
+        for idx, item in enumerate(domestic_news)
+        if item.get("headline")
+    ]
+    
+    # Combine Finnhub and Google News
+    raw_articles.extend(domestic_articles)
 
     # Filter out empty headlines and limit first
     valid_raw_articles = [item for item in raw_articles if item.get("headline")][:limit]
