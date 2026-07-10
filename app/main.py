@@ -68,5 +68,6 @@ app.include_router(recommendation.router, prefix="/api/v1")
 
 
 @app.get("/", tags=["Health"])
+@app.head("/", tags=["Health"])
 async def root():
     return {"status": "ok", "message": "Stock Sentiment API is running."}
